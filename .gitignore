@@ -6,3 +6,4 @@ local.properties
 *.keystore
 .idea/
 *.iml
+app/src/main/assets/yt_key.txt

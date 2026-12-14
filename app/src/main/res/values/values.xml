@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TagLens</string>
+    <string name="startio_app_id" translatable="false">211655593</string>
     <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:colorPrimary">#E5484D</item>
         <item name="android:colorAccent">#7C3AED</item>

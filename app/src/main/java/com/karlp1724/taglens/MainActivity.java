@@ -38,8 +38,22 @@ import java.util.List;
 /** TagLens: analyse a public video link, or write titles/descriptions/tags for your own video. */
 public class MainActivity extends Activity {
 
-    /** YouTube Data API key (Android-restricted). Empty = basic YouTube info only. */
-    static final String YT_API_KEY = "";
+    static final String PRIVACY_URL = "https://467289.github.io/taglens-privacy.html";
+
+    /** YouTube Data API key (Android-restricted). It is not in the source code: the release build
+     *  carries it in assets/yt_key.txt. Missing = basic YouTube info only. */
+    private static String ytKey;
+    static synchronized String ytKey(Context c) {
+        if (ytKey == null) {
+            ytKey = "";
+            try {
+                java.io.InputStream in = c.getAssets().open("yt_key.txt");
+                byte[] buf = new byte[256]; int n = in.read(buf); in.close();
+                if (n > 0) ytKey = new String(buf, 0, n, "UTF-8").trim();
+            } catch (Exception ignored) { }
+        }
+        return ytKey;
+    }
 
     private SharedPreferences prefs;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -63,6 +77,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("taglens", MODE_PRIVATE);
         Ads.init(this);
         buildUi();
+        Ads.askConsentIfNeeded(this);
         handleShare(getIntent());
     }
 
@@ -342,7 +357,7 @@ public class MainActivity extends Activity {
         progress.setVisibility(View.VISIBLE);
         new Thread(new Runnable() {
             @Override public void run() {
-                final Fetcher.VideoInfo info = Fetcher.fetch(MainActivity.this, url, YT_API_KEY);
+                final Fetcher.VideoInfo info = Fetcher.fetch(MainActivity.this, url, ytKey(MainActivity.this));
                 ui.post(new Runnable() { @Override public void run() { onFetched(info); } });
             }
         }).start();
@@ -605,7 +620,7 @@ public class MainActivity extends Activity {
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 
     private void showHelp() {
-        new AlertDialog.Builder(this, Pal.dialog())
+        AlertDialog.Builder b = new AlertDialog.Builder(this, Pal.dialog())
                 .setTitle("How TagLens works")
                 .setMessage("ANALYZE A VIDEO\n"
                         + "Paste a public YouTube, Shorts, TikTok or Facebook Reels link, or share a video to TagLens from the YouTube or TikTok app. "
@@ -620,6 +635,17 @@ public class MainActivity extends Activity {
                         + "Ads are provided by Start.io.\n\n"
                         + "Contact: karlp1724@gmail.com")
                 .setPositiveButton("OK", null)
-                .show();
+                .setNeutralButton("Privacy policy", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL))); }
+                        catch (Exception e) { toast(PRIVACY_URL); }
+                    }
+                });
+        if (Ads.needsConsent(this)) {
+            b.setNegativeButton("Ad choices", new android.content.DialogInterface.OnClickListener() {
+                @Override public void onClick(android.content.DialogInterface d, int w) { Ads.showConsentDialog(MainActivity.this); }
+            });
+        }
+        b.show();
     }
 }
