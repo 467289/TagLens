@@ -69,6 +69,7 @@ public class MainActivity extends Activity {
     private LinearLayout analyzeTargets, mineTargets;
     private Fetcher.VideoInfo lastInfo;
     private int similarToken;
+    private TextView freeNote;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -227,6 +228,10 @@ public class MainActivity extends Activity {
         gl.leftMargin = dp(10);
         row.addView(go, gl);
         c.addView(row, Ui.lp(-1, -2, dp(12)));
+        freeNote = Ui.text(this, "", 12, Pal.sub(), false);
+        freeNote.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.addView(freeNote, Ui.lp(-1, -2, dp(8)));
+        refreshFreeNote();
 
         // manual caption box (Facebook, or to add details)
         manualBox = new LinearLayout(this);
@@ -348,6 +353,27 @@ public class MainActivity extends Activity {
         final String url = Fetcher.findUrl(linkField.getText().toString());
         if (url.length() == 0) { toast("Paste a YouTube, TikTok or Facebook link."); return; }
         linkField.setText(url);
+        int kind = Fetcher.detect(url);
+        if (kind == Fetcher.UNKNOWN) { toast("This link isn't from YouTube, TikTok or Facebook."); return; }
+        String id = Fetcher.youTubeId(url);
+        Gate.request(this, id.length() > 0 ? "yt:" + id : url, new Runnable() {
+            @Override public void run() { startAnalyze(url); refreshFreeNote(); }
+        });
+    }
+
+    private void refreshFreeNote() {
+        if (freeNote == null) return;
+        int left = Gate.freeLeft(this);
+        freeNote.setText(left > 0 ? left + " free analysis left today" : "Free analysis used today · next ones unlock with a short ad");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshFreeNote();
+    }
+
+    private void startAnalyze(final String url) {
         int pf = Fetcher.detect(url);
         if (pf == Fetcher.SHORTS) setTarget(TextKit.SHORTS, false);
         else if (pf == Fetcher.YOUTUBE) setTarget(TextKit.YOUTUBE, false);
@@ -730,6 +756,8 @@ public class MainActivity extends Activity {
                         + "• YouTube and TikTok: details are read automatically.\n"
                         + "• Facebook: Facebook doesn't share captions with apps, so open the reel, copy the caption and paste it.\n\n"
                         + "• Popular in this niche: for YouTube videos, TagLens also shows 5 of the most-viewed videos on the same topic from the last 2 years. Tap one to watch it, or Analyze to study it.\n\n"
+                        + "FREE AND AD-SUPPORTED\n"
+                        + "Your first video analysis each day is free. After that, a short video ad unlocks each new video. Videos you've already analyzed today open without an ad, and My video is always free.\n\n"
                         + "MY VIDEO\n"
                         + "Type your main topic and what your video is about, pick where you'll post it, and tap Generate.\n\n"
                         + "Suggestions are made on your phone from keywords and proven templates, not by AI. Always check them before posting, "
