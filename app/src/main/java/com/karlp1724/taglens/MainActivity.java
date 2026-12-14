@@ -728,7 +728,7 @@ public class MainActivity extends Activity {
                         + "Paste a public YouTube, Shorts, TikTok or Facebook Reels link, or share a video to TagLens from the YouTube or TikTok app. "
                         + "TagLens reads the video's public details and suggests a summary, titles, a description, tags and hashtags.\n\n"
                         + "• YouTube and TikTok: details are read automatically.\n"
-                        + "• Facebook: Facebook doesn't share captions with apps, so open the reel, copy the caption and paste it.\n\n
+                        + "• Facebook: Facebook doesn't share captions with apps, so open the reel, copy the caption and paste it.\n\n"
                         + "• Popular in this niche: for YouTube videos, TagLens also shows 5 of the most-viewed videos on the same topic from the last 2 years. Tap one to watch it, or Analyze to study it.\n\n"
                         + "MY VIDEO\n"
                         + "Type your main topic and what your video is about, pick where you'll post it, and tap Generate.\n\n"
