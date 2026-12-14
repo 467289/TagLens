@@ -54,6 +54,14 @@ public final class Fetcher {
         return "";
     }
 
+    static final String QUOTA = "YouTube's daily limit for TagLens has been reached. Try again tomorrow.";
+
+    /** The 11-character YouTube video ID in a link, or "". */
+    public static String youTubeId(String url) {
+        Matcher m = YT_ID.matcher(url == null ? "" : url);
+        return m.find() ? m.group(1) : "";
+    }
+
     public static int detect(String url) {
         String u = url.toLowerCase(Locale.ROOT);
         if (u.contains("youtube.com/shorts/")) return SHORTS;
@@ -168,6 +176,8 @@ public final class Fetcher {
             int code = c.getResponseCode();
             InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
             String body = in == null ? "" : new String(readAll(in), "UTF-8");
+            if (code == 403 && url.contains("googleapis") && (body.contains("quotaExceeded") || body.contains("dailyLimitExceeded")))
+                throw new IllegalStateException(QUOTA);
             if (code == 403 && url.contains("googleapis")) throw new IllegalStateException("YouTube API key problem (check the key and its Android restriction).");
             if (code == 404 || code == 400) throw new IllegalStateException("Video not found. Check that the link is public and complete.");
             if (code >= 400) throw new IllegalStateException("The site answered with error " + code + ". Try again later.");

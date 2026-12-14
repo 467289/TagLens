@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
     private int targetPlatform = TextKit.YOUTUBE;
     private LinearLayout analyzeTargets, mineTargets;
     private Fetcher.VideoInfo lastInfo;
+    private int similarToken;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -352,6 +353,7 @@ public class MainActivity extends Activity {
         else if (pf == Fetcher.YOUTUBE) setTarget(TextKit.YOUTUBE, false);
         else if (pf == Fetcher.TIKTOK) setTarget(TextKit.TIKTOK, false);
         else if (pf == Fetcher.FACEBOOK) setTarget(TextKit.REELS, false);
+        similarToken++;
         results.removeAllViews();
         manualBox.setVisibility(View.GONE);
         progress.setVisibility(View.VISIBLE);
@@ -422,6 +424,11 @@ public class MainActivity extends Activity {
         }
         TextKit.Result r = TextKit.generate(info.title, info.description, info.tags, targetPlatform);
         renderResult(r, info);
+        similarToken++;
+        if ((info.platform == Fetcher.YOUTUBE || info.platform == Fetcher.SHORTS) && !info.basicOnly && ytKey(this).length() > 0) {
+            // Before the "Copy everything" row and the note under it
+            results.addView(similarCard(info, r.keywords), Math.max(0, results.getChildCount() - 2), Ui.lp(-1, -2, dp(12)));
+        }
         scroll.post(new Runnable() { @Override public void run() { scroll.smoothScrollTo(0, results.getTop() - dp(8)); } });
     }
 
@@ -431,6 +438,7 @@ public class MainActivity extends Activity {
         String about = aboutField.getText().toString().trim();
         if (topic.length() == 0 && about.length() == 0) { toast("Enter a main topic or describe your video."); return; }
         lastInfo = null;
+        similarToken++;
         results.removeAllViews();
         TextKit.Result r = TextKit.generate(topic, about, null, topic, targetPlatform);
         renderResult(r, null);
@@ -467,6 +475,100 @@ public class MainActivity extends Activity {
         if (info.published.length() > 0) stats.add(info.published);
         if (!stats.isEmpty()) c.addView(Ui.text(this, TextUtils.join("  ·  ", stats), 13, Pal.sub(), false), Ui.lp(-1, -2, dp(6)));
         return c;
+    }
+
+    /** "Popular in this niche": 5 high-view YouTube videos found from this video's keywords. Loads in the background. */
+    private View similarCard(final Fetcher.VideoInfo info, final List<String> keywords) {
+        final LinearLayout c = card();
+        c.addView(Ui.text(this, "Popular in this niche", 15, Pal.text(), true));
+        final TextView sub = Ui.text(this, "Finding top videos on YouTube…", 13, Pal.sub(), false);
+        c.addView(sub, Ui.lp(-1, -2, dp(4)));
+        final ProgressBar pb = new ProgressBar(this);
+        LinearLayout.LayoutParams pl = Ui.lp(dp(28), dp(28), dp(10));
+        pl.gravity = Gravity.CENTER_HORIZONTAL;
+        c.addView(pb, pl);
+        final int token = similarToken;
+        final boolean shorts = info.platform == Fetcher.SHORTS;
+        final String excludeId = Fetcher.youTubeId(info.url);
+        final String key = ytKey(this);
+        final List<String> kw = new ArrayList<String>(keywords);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final Similar.Outcome o = Similar.find(MainActivity.this, key, excludeId, kw, shorts);
+                ui.post(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || token != similarToken) return;
+                        c.removeView(pb);
+                        if (o.error != null) { sub.setText(o.error); return; }
+                        sub.setText("Most-viewed " + (shorts ? "Shorts" : "videos") + " from the last 2 years for \"" + o.query + "\". Tap to watch.");
+                        int n = 1;
+                        for (Similar.Item it : o.items) c.addView(similarRow(it, n++), Ui.lp(-1, -2, dp(10)));
+                    }
+                });
+            }
+        }).start();
+        return c;
+    }
+
+    private View similarRow(final Similar.Item it, int rank) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(8), dp(8), dp(8), dp(8));
+        row.setBackground(Ui.ripple(Pal.field(), dp(12)));
+        FrameLayout thumbBox = new FrameLayout(this);
+        ImageView iv = new ImageView(this);
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setClipToOutline(true);
+        iv.setBackground(Ui.rounded(Pal.chip(), dp(8)));
+        if (it.thumb != null) iv.setImageBitmap(it.thumb);
+        thumbBox.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+        TextView num = Ui.text(this, String.valueOf(rank), 11, Color.WHITE, true);
+        num.setPadding(dp(6), dp(1), dp(6), dp(1));
+        num.setBackground(Ui.rounded(Pal.ACCENT, dp(6)));
+        FrameLayout.LayoutParams nl = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+        nl.setMargins(dp(4), dp(4), 0, 0);
+        thumbBox.addView(num, nl);
+        if (it.duration.length() > 0) {
+            TextView d = Ui.text(this, it.duration, 10, Color.WHITE, true);
+            d.setPadding(dp(4), 0, dp(4), 0);
+            d.setBackground(Ui.rounded(0xCC000000, dp(4)));
+            FrameLayout.LayoutParams dl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+            dl.setMargins(0, 0, dp(4), dp(4));
+            thumbBox.addView(d, dl);
+        }
+        row.addView(thumbBox, new LinearLayout.LayoutParams(dp(120), dp(68)));
+        LinearLayout text = new LinearLayout(this);
+        text.setOrientation(LinearLayout.VERTICAL);
+        text.setPadding(dp(10), 0, 0, 0);
+        TextView t = Ui.text(this, it.title, 14, Pal.text(), true);
+        t.setMaxLines(2);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        text.addView(t);
+        ArrayList<String> meta = new ArrayList<String>();
+        if (it.views >= 0) meta.add(Fetcher.count(it.views) + " views");
+        String age = Similar.age(it.published);
+        if (age.length() > 0) meta.add(age);
+        TextView m1 = Ui.text(this, it.channel, 12, Pal.sub(), false);
+        m1.setSingleLine(true);
+        m1.setEllipsize(TextUtils.TruncateAt.END);
+        text.addView(m1, Ui.lp(-1, -2, dp(2)));
+        text.addView(Ui.text(this, TextUtils.join("  ·  ", meta), 12, Pal.ACCENT, true), Ui.lp(-1, -2, dp(1)));
+        row.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(it.url()))); } catch (Exception e) { toast("Couldn't open YouTube."); }
+            }
+        });
+        row.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) { linkField.setText(it.url()); analyze(); return true; }
+        });
+        TextView an = Ui.text(this, "Analyze", 13, Pal.ACCENT, true);
+        an.setPadding(dp(8), dp(6), dp(4), dp(6));
+        an.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { linkField.setText(it.url()); analyze(); }
+        });
+        row.addView(an);
+        return row;
     }
 
     private View messageCard(String title, String msg) {
@@ -626,7 +728,8 @@ public class MainActivity extends Activity {
                         + "Paste a public YouTube, Shorts, TikTok or Facebook Reels link, or share a video to TagLens from the YouTube or TikTok app. "
                         + "TagLens reads the video's public details and suggests a summary, titles, a description, tags and hashtags.\n\n"
                         + "• YouTube and TikTok: details are read automatically.\n"
-                        + "• Facebook: Facebook doesn't share captions with apps, so open the reel, copy the caption and paste it.\n\n"
+                        + "• Facebook: Facebook doesn't share captions with apps, so open the reel, copy the caption and paste it.\n\n
+                        + "• Popular in this niche: for YouTube videos, TagLens also shows 5 of the most-viewed videos on the same topic from the last 2 years. Tap one to watch it, or Analyze to study it.\n\n"
                         + "MY VIDEO\n"
                         + "Type your main topic and what your video is about, pick where you'll post it, and tap Generate.\n\n"
                         + "Suggestions are made on your phone from keywords and proven templates, not by AI. Always check them before posting, "
