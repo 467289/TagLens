@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TagLens</string>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#E5484D</item>
+        <item name="android:colorAccent">#7C3AED</item>
+        <item name="android:statusBarColor">#E5484D</item>
+        <item name="android:windowBackground">#F2F4F8</item>
+    </style>
+</resources>
